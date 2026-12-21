@@ -1,0 +1,14 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+*.log
+
+# Build artifacts & local staging
+Release/
+dist/
+*.zip
+Directory.Build.props.user
