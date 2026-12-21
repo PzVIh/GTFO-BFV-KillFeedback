@@ -51,3 +51,11 @@ Install directly from Thunderstore or import the release `.zip` via `Settings ->
 ```powershell
 dotnet build GTFO.BFVKillFeedback.csproj -c Release -p:BepInExDir="PATH\TO\YOUR\BepInEx"
 ```
+
+---
+
+## Credits & Disclaimer / 素材来源与声明
+- **Audio & Visual Style / 音效与视觉风格**：All hit/kill sound effects and kill-feedback UI aesthetics originate from **Battlefield V (《战地风云 5》)** © Electronic Arts Inc. / DICE.
+- **Icon Assets Reference / 图标素材参考**：Kill skull & boss elimination icons are adapted from the Helldivers 2 mod *BFV Hit and Kill Feedback (战地命中与击杀反馈 v2.6.0)*.
+- **Disclaimer / 免责声明**：This is an unofficial, non-commercial fan-made mod for GTFO. All original audio and visual trademarks belong to their respective owners (EA / DICE & 10 Chambers). If there are any copyright concerns, please open an issue for prompt removal.
+
