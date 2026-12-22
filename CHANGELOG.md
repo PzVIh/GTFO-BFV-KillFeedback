@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+- Adjusted default audio volumes (`MasterVolume`, `HitVolume`, `KillVolume`) to `0.4` (40%).
+- Adjusted default icon scales (`SkullScale`, `HitmarkerScale`) to `0.6` (60%).
+- Performance optimizations:
+  - `WaveOutMixer` now sleeps at ~0% CPU when idle and wakes on demand via `AutoResetEvent`, with cached `WAVEHDR` field offset and value-type voices.
+  - `BFVHudController` disables the overlay `Canvas` when idle, caches config entries, uploads textures with `markNonReadable: true` to free CPU RAM, and skips redundant IL2CPP transform/color updates during the skull hold phase.
+  - `CombatHooks` kill deduplication now uses a fixed 32-slot zero-allocation ring buffer.
+
 ## 1.0.0
 - Initial release.
 - Added Battlefield V style crosshair hitmarkers (normal, weakspot, armor, kill).

@@ -9,6 +9,7 @@ namespace GTFO.BFVKillFeedback.Audio;
 /// Lightweight, zero-dependency low-latency polyphonic PCM audio mixer using Windows winmm.dll (waveOut).
 /// Works independently of Unity's disabled FMOD engine and GTFO's Wwise audio engine.
 /// Output format: 48000 Hz, 2 channels (stereo), 16-bit PCM.
+/// Sleeps at 0% CPU when idle and wakes immediately when a sound is triggered.
 /// </summary>
 public sealed class WaveOutMixer : IDisposable
 {
@@ -25,6 +26,9 @@ public sealed class WaveOutMixer : IDisposable
     private const uint CALLBACK_NULL = 0x00000000;
     private const uint WHDR_DONE = 0x00000001;
     private const ushort WAVE_FORMAT_PCM = 1;
+
+    private static readonly int FlagsFieldOffset = (int)Marshal.OffsetOf<WAVEHDR>(nameof(WAVEHDR.dwFlags));
+    private static readonly uint WaveHdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WAVEFORMATEX
@@ -69,9 +73,9 @@ public sealed class WaveOutMixer : IDisposable
     [DllImport("winmm.dll")]
     private static extern uint waveOutClose(IntPtr hWaveOut);
 
-    private sealed class Voice
+    private struct Voice
     {
-        public float[] Samples = Array.Empty<float>();
+        public float[] Samples;
         public int Position;
         public float Volume;
     }
@@ -81,27 +85,34 @@ public sealed class WaveOutMixer : IDisposable
         public readonly short[] Data;
         public readonly GCHandle DataHandle;
         public readonly IntPtr HeaderPtr;
+        public bool InFlight;
 
         public AudioBuffer()
         {
             Data = new short[BlockSamples];
             DataHandle = GCHandle.Alloc(Data, GCHandleType.Pinned);
-            HeaderPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WAVEHDR>());
+            HeaderPtr = Marshal.AllocHGlobal((int)WaveHdrSize);
             var hdr = new WAVEHDR
             {
                 lpData = DataHandle.AddrOfPinnedObject(),
                 dwBufferLength = (uint)BlockBytes,
-                dwFlags = WHDR_DONE
+                dwFlags = 0
             };
             Marshal.StructureToPtr(hdr, HeaderPtr, false);
         }
 
-        public bool IsDone
+        public bool IsAvailable
         {
             get
             {
-                uint flags = (uint)Marshal.ReadInt32(HeaderPtr, (int)Marshal.OffsetOf<WAVEHDR>(nameof(WAVEHDR.dwFlags)));
-                return (flags & WHDR_DONE) != 0;
+                if (!InFlight) return true;
+                uint flags = (uint)Marshal.ReadInt32(HeaderPtr, FlagsFieldOffset);
+                if ((flags & WHDR_DONE) != 0)
+                {
+                    InFlight = false;
+                    return true;
+                }
+                return false;
             }
         }
 
@@ -117,8 +128,10 @@ public sealed class WaveOutMixer : IDisposable
     private readonly List<Voice> _voices = new(MaxVoices);
     private readonly object _voiceLock = new();
     private readonly float[] _mixBuffer = new float[BlockSamples];
+    private readonly AutoResetEvent _wakeEvent = new(false);
     private Thread? _mixerThread;
     private volatile bool _running;
+    private volatile bool _hasVoices;
     private bool _disposed;
 
     public bool IsInitialized { get; private set; }
@@ -143,13 +156,10 @@ public sealed class WaveOutMixer : IDisposable
             return false;
         }
 
-        uint hdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
         for (int i = 0; i < BufferCount; i++)
         {
             _buffers[i] = new AudioBuffer();
-            waveOutPrepareHeader(_hWaveOut, _buffers[i].HeaderPtr, hdrSize);
-            // Prime with silence so waveOut sets WHDR_DONE as each block finishes
-            waveOutWrite(_hWaveOut, _buffers[i].HeaderPtr, hdrSize);
+            waveOutPrepareHeader(_hWaveOut, _buffers[i].HeaderPtr, WaveHdrSize);
         }
 
         _running = true;
@@ -181,43 +191,61 @@ public sealed class WaveOutMixer : IDisposable
                 Position = 0,
                 Volume = volume
             });
+            _hasVoices = true;
         }
+
+        _wakeEvent.Set();
     }
 
     private void MixerLoop()
     {
-        uint hdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
-
         while (_running)
         {
-            bool submittedAny = false;
+            if (!_hasVoices)
+            {
+                // 0% CPU sleep while idle until PlayOneShot wakes us
+                _wakeEvent.WaitOne(200);
+                continue;
+            }
 
+            bool submittedAny = false;
             for (int i = 0; i < BufferCount; i++)
             {
                 var buf = _buffers[i];
-                if (!buf.IsDone)
+                if (!buf.IsAvailable)
                     continue;
 
-                FillMixBuffer(buf.Data);
-                waveOutWrite(_hWaveOut, buf.HeaderPtr, hdrSize);
+                if (!FillMixBuffer(buf.Data))
+                    break;
+
+                buf.InFlight = true;
+                waveOutWrite(_hWaveOut, buf.HeaderPtr, WaveHdrSize);
                 submittedAny = true;
             }
 
-            if (!submittedAny)
+            if (!submittedAny && _hasVoices)
             {
-                Thread.Sleep(4);
+                Thread.Sleep(5);
             }
         }
     }
 
-    private void FillMixBuffer(short[] output)
+    private bool FillMixBuffer(short[] output)
     {
-        Array.Clear(_mixBuffer, 0, _mixBuffer.Length);
-
         bool hasAudio = false;
+
         lock (_voiceLock)
         {
-            for (int v = _voices.Count - 1; v >= 0; v--)
+            int countVoices = _voices.Count;
+            if (countVoices == 0)
+            {
+                _hasVoices = false;
+                return false;
+            }
+
+            Array.Clear(_mixBuffer, 0, BlockSamples);
+
+            for (int v = countVoices - 1; v >= 0; v--)
             {
                 var voice = _voices[v];
                 int remaining = voice.Samples.Length - voice.Position;
@@ -231,26 +259,31 @@ public sealed class WaveOutMixer : IDisposable
                     _mixBuffer[i] += src[pos + i] * vol;
                 }
 
-                voice.Position += count;
+                voice.Position = pos + count;
                 hasAudio = true;
 
-                if (voice.Position >= voice.Samples.Length)
+                if (voice.Position >= src.Length)
                 {
                     _voices.RemoveAt(v);
                 }
+                else
+                {
+                    _voices[v] = voice;
+                }
+            }
+
+            if (_voices.Count == 0)
+            {
+                _hasVoices = false;
             }
         }
 
         if (!hasAudio)
-        {
-            Array.Clear(output, 0, output.Length);
-            return;
-        }
+            return false;
 
         for (int i = 0; i < BlockSamples; i++)
         {
             float s = _mixBuffer[i];
-            // Soft clip to prevent harsh digital distortion during intense multi-kills
             if (s > 0.95f || s < -0.95f)
             {
                 s = MathF.Tanh(s);
@@ -260,6 +293,8 @@ public sealed class WaveOutMixer : IDisposable
             else if (sample < short.MinValue) sample = short.MinValue;
             output[i] = (short)sample;
         }
+
+        return true;
     }
 
     public void Dispose()
@@ -268,18 +303,19 @@ public sealed class WaveOutMixer : IDisposable
         _disposed = true;
         _running = false;
         IsInitialized = false;
+        _wakeEvent.Set();
 
         try { _mixerThread?.Join(250); } catch { /* ignore */ }
+        _wakeEvent.Dispose();
 
         if (_hWaveOut != IntPtr.Zero)
         {
             waveOutReset(_hWaveOut);
-            uint hdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
             for (int i = 0; i < BufferCount; i++)
             {
                 if (_buffers[i] != null)
                 {
-                    waveOutUnprepareHeader(_hWaveOut, _buffers[i].HeaderPtr, hdrSize);
+                    waveOutUnprepareHeader(_hWaveOut, _buffers[i].HeaderPtr, WaveHdrSize);
                     _buffers[i].Dispose();
                 }
             }

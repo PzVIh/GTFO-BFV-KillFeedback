@@ -15,7 +15,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "com.bfv.gtfo.killfeedback";
     public const string PluginName = "GTFO BFV Kill Feedback";
-    public const string PluginVersion = "1.0.0";
+    public const string PluginVersion = "1.0.1";
 
     public new static ManualLogSource Log { get; private set; } = null!;
     public static SoundManager? Sounds { get; private set; }

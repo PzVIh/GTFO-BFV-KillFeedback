@@ -29,8 +29,8 @@ Battlefield V style crosshair hitmarkers, animated multi-kill skull chains, and 
 
 ### Customization / 配置项
 Launch the game once to generate `BepInEx/config/com.bfv.gtfo.killfeedback.cfg`:
-- **[Audio]**: `EnableSound`, `MasterVolume` (default `0.5`), `HitVolume` (default `0.5`), `KillVolume` (default `0.5`), `EnableHeadshotComboSequence`
-- **[Visuals]**: `EnableVisuals`, `EnableHitmarker`, `EnableKillSkulls`, `SkullScale`, `HitmarkerScale`, `SkullOffsetY`, `ComboWindowSeconds`, `SkullHoldSeconds`
+- **[Audio]**: `EnableSound`, `MasterVolume` (default `0.4`), `HitVolume` (default `0.4`), `KillVolume` (default `0.4`), `EnableHeadshotComboSequence`
+- **[Visuals]**: `EnableVisuals`, `EnableHitmarker`, `EnableKillSkulls`, `SkullScale` (default `0.6`), `HitmarkerScale` (default `0.6`), `SkullOffsetY`, `ComboWindowSeconds`, `SkullHoldSeconds`
 - **[Vanilla]**: `HideVanillaHitIndicator`, `HideVanillaDeathIndicator`
 - **[Debug]**: `PreviewHotkey` (default `F8` — press in lobby or level to preview kill skulls & sounds; set to `None` to disable)
 

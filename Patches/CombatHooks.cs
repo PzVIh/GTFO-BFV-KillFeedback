@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Enemies;
 using GTFO.BFVKillFeedback.Config;
 using GTFO.BFVKillFeedback.UI;
@@ -11,8 +10,17 @@ namespace GTFO.BFVKillFeedback.Patches;
 [HarmonyPatch]
 public static class CombatHooks
 {
-    // Deduplication state so multi-pellet weapons & CrosshairGuiLayer fallbacks never double-trigger
-    private static readonly Dictionary<int, long> RecentKilledEnemies = new();
+    private struct KilledRecord
+    {
+        public int InstanceId;
+        public long TickMs;
+    }
+
+    // Zero-allocation ring buffer for deduplicating multi-pellet shotgun / fallback kills
+    private const int RecentKillCapacity = 32;
+    private static readonly KilledRecord[] RecentKills = new KilledRecord[RecentKillCapacity];
+    private static int _recentKillCursor;
+
     private static long _lastLimbHitTickMs;
     private static long _lastLimbKillTickMs;
     private static bool _lastLimbWasWeakspot;
@@ -57,15 +65,12 @@ public static class CombatHooks
 
             if (willDie)
             {
-                if (owner != null && IsAlreadyKilledRecently(owner.GetInstanceID(), now))
-                {
-                    // Shotgun pellet 2..N on same enemy in the same burst: still refresh hitmarker subtly, skip duplicate skull/sound
-                    return;
-                }
-
                 if (owner != null)
                 {
-                    MarkEnemyKilled(owner.GetInstanceID(), now);
+                    int id = owner.GetInstanceID();
+                    if (IsAlreadyKilledRecently(id, now))
+                        return;
+                    MarkEnemyKilled(id, now);
                 }
 
                 _lastLimbKillTickMs = now;
@@ -122,7 +127,7 @@ public static class CombatHooks
     /// <summary>
     /// Crosshair death indicator hook:
     /// 1) Optionally suppresses GTFO's vanilla red X kill indicator.
-    /// 2) Catches kills from mines, sentries, explosives, or KillIndicatorFix network-synced kills!
+    /// 2) Catches kills from mines, sentries, explosives, or KillIndicatorFix network-synced kills.
     /// </summary>
     [HarmonyPatch(typeof(CrosshairGuiLayer), nameof(CrosshairGuiLayer.ShowDeathIndicator))]
     [HarmonyPrefix]
@@ -160,7 +165,8 @@ public static class CombatHooks
     [HarmonyPostfix]
     private static void OnLevelCleanup()
     {
-        RecentKilledEnemies.Clear();
+        Array.Clear(RecentKills, 0, RecentKillCapacity);
+        _recentKillCursor = 0;
         Plugin.Hud?.ClearAll();
     }
 
@@ -179,9 +185,9 @@ public static class CombatHooks
 
     private static bool IsAlreadyKilledRecently(int instanceId, long now)
     {
-        if (RecentKilledEnemies.TryGetValue(instanceId, out long ts))
+        for (int i = 0; i < RecentKillCapacity; i++)
         {
-            if (now - ts < DuplicateKillWindowMs)
+            if (RecentKills[i].InstanceId == instanceId && (now - RecentKills[i].TickMs) < DuplicateKillWindowMs)
                 return true;
         }
         return false;
@@ -189,19 +195,7 @@ public static class CombatHooks
 
     private static void MarkEnemyKilled(int instanceId, long now)
     {
-        RecentKilledEnemies[instanceId] = now;
-
-        // Periodic lightweight pruning
-        if (RecentKilledEnemies.Count > 64)
-        {
-            var expired = new List<int>();
-            foreach (var kv in RecentKilledEnemies)
-            {
-                if (now - kv.Value > DuplicateKillWindowMs * 2)
-                    expired.Add(kv.Key);
-            }
-            foreach (var id in expired)
-                RecentKilledEnemies.Remove(id);
-        }
+        RecentKills[_recentKillCursor] = new KilledRecord { InstanceId = instanceId, TickMs = now };
+        _recentKillCursor = (_recentKillCursor + 1) & (RecentKillCapacity - 1);
     }
 }

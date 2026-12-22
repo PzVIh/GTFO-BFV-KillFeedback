@@ -36,15 +36,15 @@ public static class PluginConfig
             "Enable Battlefield V hit and kill sound effects.");
 
         MasterVolume = cfg.Bind(
-            "Audio", "MasterVolume", 0.5f,
+            "Audio", "MasterVolume", 0.4f,
             new ConfigDescription("Master volume for all BFV sounds (0.0 to 1.0).", new AcceptableValueRange<float>(0f, 1f)));
 
         HitVolume = cfg.Bind(
-            "Audio", "HitVolume", 0.5f,
+            "Audio", "HitVolume", 0.4f,
             new ConfigDescription("Relative volume for hit sounds (0.0 to 1.0).", new AcceptableValueRange<float>(0f, 1f)));
 
         KillVolume = cfg.Bind(
-            "Audio", "KillVolume", 0.5f,
+            "Audio", "KillVolume", 0.4f,
             new ConfigDescription("Relative volume for kill sounds (0.0 to 1.0).", new AcceptableValueRange<float>(0f, 1f)));
 
         EnableHeadshotComboSequence = cfg.Bind(
@@ -64,12 +64,12 @@ public static class PluginConfig
             "Show BFV kill skulls (white skull, orange headshot skull, crimson boss gear) below crosshair.");
 
         SkullScale = cfg.Bind(
-            "Visuals", "SkullScale", 1.0f,
-            new ConfigDescription("Scale multiplier for kill skull icons.", new AcceptableValueRange<float>(0.4f, 2.5f)));
+            "Visuals", "SkullScale", 0.6f,
+            new ConfigDescription("Scale multiplier for kill skull icons.", new AcceptableValueRange<float>(0.2f, 2.5f)));
 
         HitmarkerScale = cfg.Bind(
-            "Visuals", "HitmarkerScale", 1.0f,
-            new ConfigDescription("Scale multiplier for the center hitmarker.", new AcceptableValueRange<float>(0.4f, 2.5f)));
+            "Visuals", "HitmarkerScale", 0.6f,
+            new ConfigDescription("Scale multiplier for the center hitmarker.", new AcceptableValueRange<float>(0.2f, 2.5f)));
 
         SkullOffsetY = cfg.Bind(
             "Visuals", "SkullOffsetY", -140f,
