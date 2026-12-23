@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+- Fixed duplicate kill skulls (two skulls popping for a single enemy kill), especially when playing with `KillIndicatorFix` / `DamageSync` or in multiplayer.
+- Unified all kill triggers exclusively through `CrosshairGuiLayer.ShowDeathIndicator` with enemy-ID and spatial deduplication, while matching recent limb hits for accurate Headshot / MiniBoss / Boss classification.
+
 ## 1.0.1
 - Adjusted default audio volumes (`MasterVolume`, `HitVolume`, `KillVolume`) to `0.4` (40%).
 - Adjusted default icon scales (`SkullScale`, `HitmarkerScale`) to `0.6` (60%).
