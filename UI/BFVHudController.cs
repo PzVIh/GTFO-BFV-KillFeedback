@@ -100,20 +100,10 @@ public sealed class BFVHudController : MonoBehaviour
     {
         _iconsDir = iconsDir;
         RefreshCachedConfig();
-
-        PluginConfig.EnableVisuals.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.EnableHitmarker.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.EnableKillSkulls.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.SkullScale.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.HitmarkerScale.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.SkullOffsetY.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.ComboWindowSeconds.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.SkullHoldSeconds.SettingChanged += (_, _) => RefreshCachedConfig();
-        PluginConfig.PreviewHotkey.SettingChanged += (_, _) => RefreshCachedConfig();
     }
 
     [HideFromIl2Cpp]
-    private void RefreshCachedConfig()
+    public void RefreshCachedConfig()
     {
         _enableVisuals = PluginConfig.EnableVisuals.Value;
         _enableHitmarker = PluginConfig.EnableHitmarker.Value;
@@ -137,15 +127,28 @@ public sealed class BFVHudController : MonoBehaviour
         if (_initialized || string.IsNullOrEmpty(_iconsDir)) return;
         _initialized = true;
 
-        _texSkullNormal = LoadTexture(Path.Combine(_iconsDir, "skull_normal.png"));
-        _texSkullHeadshot = LoadTexture(Path.Combine(_iconsDir, "skull_headshot.png"));
-        _texSkullBoss = LoadTexture(Path.Combine(_iconsDir, "skull_boss.png"));
-        _texHitmarker = LoadTexture(Path.Combine(_iconsDir, "hitmarker.png"));
-        _texHitmarkerKill = LoadTexture(Path.Combine(_iconsDir, "hitmarker_kill.png"));
-        _texGlow = LoadTexture(Path.Combine(_iconsDir, "glow.png"));
-
+        EnsureTexturesLoaded();
         BuildCanvas();
         Plugin.Log.LogInfo("[BFVHudController] HUD Canvas initialized.");
+    }
+
+    [HideFromIl2Cpp]
+    private void EnsureTexturesLoaded()
+    {
+        if (string.IsNullOrEmpty(_iconsDir)) return;
+
+        if (_texSkullNormal == null)
+            _texSkullNormal = LoadTexture(Path.Combine(_iconsDir, "skull_normal.png"));
+        if (_texSkullHeadshot == null)
+            _texSkullHeadshot = LoadTexture(Path.Combine(_iconsDir, "skull_headshot.png"));
+        if (_texSkullBoss == null)
+            _texSkullBoss = LoadTexture(Path.Combine(_iconsDir, "skull_boss.png"));
+        if (_texHitmarker == null)
+            _texHitmarker = LoadTexture(Path.Combine(_iconsDir, "hitmarker.png"));
+        if (_texHitmarkerKill == null)
+            _texHitmarkerKill = LoadTexture(Path.Combine(_iconsDir, "hitmarker_kill.png"));
+        if (_texGlow == null)
+            _texGlow = LoadTexture(Path.Combine(_iconsDir, "glow.png"));
     }
 
     [HideFromIl2Cpp]
@@ -255,11 +258,11 @@ public sealed class BFVHudController : MonoBehaviour
 
         byte[] bytes = File.ReadAllBytes(path);
         var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        // markNonReadable: true releases CPU-side texture copy after GPU upload
-        ImageConversion.LoadImage(tex, bytes, true);
+        // HideAndDontSave prevents Resources.UnloadUnusedAssets() on level load from destroying runtime textures
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        ImageConversion.LoadImage(tex, bytes, false);
         tex.filterMode = FilterMode.Bilinear;
         tex.wrapMode = TextureWrapMode.Clamp;
-        DontDestroyOnLoad(tex);
         return tex;
     }
 
@@ -286,6 +289,8 @@ public sealed class BFVHudController : MonoBehaviour
             return;
         if (_hitmarkerImage == null || _hitmarkerGo == null)
             return;
+
+        EnsureTexturesLoaded();
 
         _hitActive = true;
         _hitAge = 0f;
@@ -335,6 +340,8 @@ public sealed class BFVHudController : MonoBehaviour
         if (!_enableVisuals || !_enableKillSkulls)
             return;
 
+        EnsureTexturesLoaded();
+
         SkullSlot? slot = null;
         for (int i = 0; i < _slots.Count; i++)
         {
@@ -359,6 +366,7 @@ public sealed class BFVHudController : MonoBehaviour
         slot.GlowHidden = false;
         slot.Age = 0f;
         slot.HoldDuration = _skullHold;
+        slot.Glow.texture = _texGlow;
 
         // Refresh hold timers on existing combo skulls slightly so the BFV chain stays together
         for (int i = 0; i < _activeOrder.Count; i++)

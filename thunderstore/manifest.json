@@ -1,6 +1,6 @@
 {
   "name": "BFV_Kill_Feedback",
-  "version_number": "1.0.2",
+  "version_number": "1.0.3",
   "website_url": "https://github.com/PzVIh/GTFO-BFV-KillFeedback",
   "description": "Battlefield V style hitmarker, multi-kill skull chain, and authentic BFV hit/kill sound effects for GTFO.",
   "dependencies": [

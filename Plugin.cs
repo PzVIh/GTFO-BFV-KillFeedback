@@ -15,7 +15,7 @@ public sealed class Plugin : BasePlugin
 {
     public const string PluginGuid = "com.bfv.gtfo.killfeedback";
     public const string PluginName = "GTFO BFV Kill Feedback";
-    public const string PluginVersion = "1.0.2";
+    public const string PluginVersion = "1.0.3";
 
     public new static ManualLogSource Log { get; private set; } = null!;
     public static SoundManager? Sounds { get; private set; }
@@ -50,6 +50,17 @@ public sealed class Plugin : BasePlugin
 
         Hud = AddComponent<BFVHudController>();
         Hud.Setup(iconsDir);
+
+        void OnVisualConfigChanged(object? _, System.EventArgs __) => Hud?.RefreshCachedConfig();
+        PluginConfig.EnableVisuals.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.EnableHitmarker.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.EnableKillSkulls.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.SkullScale.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.HitmarkerScale.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.SkullOffsetY.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.ComboWindowSeconds.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.SkullHoldSeconds.SettingChanged += OnVisualConfigChanged;
+        PluginConfig.PreviewHotkey.SettingChanged += OnVisualConfigChanged;
 
         _harmony = new Harmony(PluginGuid);
         _harmony.PatchAll(Assembly.GetExecutingAssembly());

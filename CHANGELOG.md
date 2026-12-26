@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+- Fixed white square appearing at screen center on hit after level transitions (`Resources.UnloadUnusedAssets()` was unloading runtime `Texture2D` icons because they lacked `HideFlags.HideAndDontSave`).
+- Added automatic texture recovery check before rendering hitmarkers and kill skulls.
+- Moved `SettingChanged` event subscriptions out of the IL2CPP `MonoBehaviour` to eliminate Il2CppInterop startup warnings.
+
 ## 1.0.2
 - Fixed duplicate kill skulls (two skulls popping for a single enemy kill), especially when playing with `KillIndicatorFix` / `DamageSync` or in multiplayer.
 - Unified all kill triggers exclusively through `CrosshairGuiLayer.ShowDeathIndicator` with enemy-ID and spatial deduplication, while matching recent limb hits for accurate Headshot / MiniBoss / Boss classification.
